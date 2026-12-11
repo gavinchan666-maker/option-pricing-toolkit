@@ -50,6 +50,7 @@ def latest_snapshot():
 
 def output_dir(path):
     """Real runs write to output/, demo runs to examples/."""
+    st.SHOW_SUBTITLES = cfg.SHOW_SUBTITLES
     if is_synthetic(path):
         st.set_demo(True)
         return cfg.DEMO_OUTPUT_DIR
@@ -164,7 +165,8 @@ def chart_surface(surf, chain, out, footer, fits):
     cb.outline.set_visible(False)
     handles = [Line2D([], [], color=st.INK, marker="o", ls="", ms=4, label="Market quotes (mid)"),
                Line2D([], [], color=st.ORANGE, lw=1.6, label="SVI fit at each expiry")]
-    fig.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.05, 1 - 1.15 / 7.4), ncol=2)
+    fig.legend(handles=handles, loc="upper left",
+               bbox_to_anchor=(0.05, 1 - (1.15 if cfg.SHOW_SUBTITLES else 0.8) / 7.4), ncol=2)
     st.titles(fig, f"{cfg.COMPANY} implied volatility surface",
               f"{len(sl)} expiries, {nice(sl[0].expiry)} to {nice(sl[-1].expiry)}")
     fig.subplots_adjust(left=-0.03, right=0.98, top=0.93, bottom=-0.02)
@@ -234,7 +236,7 @@ def chart_distribution(sl, meta, sig_atm, ST, out, footer):
             label=f"Monte Carlo, one volatility ({sig_atm:.0%})")
     sel = (K >= lo) & (K <= hi)
     ax.fill_between(K[sel], dens[sel], color=st.BAND_LIGHT, lw=0)
-    ax.plot(K[sel], dens[sel], color=st.BLUE, lw=2.2, label="Implied by option prices")
+    ax.plot(K[sel], dens[sel], color=st.BLUE, lw=2.2, label="Implied by option prices (risk-neutral)")
     ax.set_yticks([])
     st.ref_line(ax, S, f"today ${S:,.2f}", where=0.99)
     ax.set_xlim(lo, hi)

@@ -1,7 +1,7 @@
 # TSMC (TSM) options: volatility surface and Monte Carlo summary
 
 Simulated data from optionkit/demo.py, not real market prices.
-Snapshot: 11 Dec 2026 16:25 Malaysia time. Prices: bid/ask mid-prices.
+Snapshot: 11 Dec 2026 16:28 Malaysia time. Prices: bid/ask mid-prices.
 
 ## Inputs
 - Share price $286.40; risk-free rate 3.80% (synthetic); dividend yield 1.10%
@@ -20,7 +20,7 @@ Snapshot: 11 Dec 2026 16:25 Malaysia time. Prices: bid/ask mid-prices.
 - 49 of 63 options differ from the flat-volatility model by more than the combined bid-ask and simulation error.
 - Probability of a fall of more than 20% by expiry: 12.0% implied by option prices vs 11.0% under flat-volatility Monte Carlo.
 - Monte Carlo Greeks for the $285 call match the formulas: delta 0.556 vs 0.556, gamma 0.0080 vs 0.0079, vega 0.498 vs 0.496.
-- American puts (Longstaff-Schwartz): early-exercise premium $0.048 to $0.139 across 5 strikes near the money.
+- American puts (Longstaff-Schwartz): early-exercise premium $0.049 to $0.139 across 5 strikes near the money.
 - Put-call parity: 100% of 400 strike pairs sit inside the no-arbitrage range for American options.
 
 Model notes: risk-neutral geometric Brownian motion for Monte Carlo; SVI smiles with total variance interpolated linearly in time for the surface. Educational analysis, not investment advice.

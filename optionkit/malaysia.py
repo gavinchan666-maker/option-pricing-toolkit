@@ -129,7 +129,6 @@ def chart_in_ringgit(stock, fx, out):
     both["myr"] = both.usd * both.fx
     idx = both[["usd", "myr"]] / both[["usd", "myr"]].iloc[0] * 100
     ret_usd, ret_myr = idx.usd.iloc[-1] - 100, idx.myr.iloc[-1] - 100
-    myr_move = both.fx.iloc[0] / both.fx.iloc[-1] - 1          # ringgit's change vs the US$
     start = idx.index[0]
     fig, (a1, a2) = st.figure(
         f"{cfg.COMPANY} return for a Malaysian investor",
@@ -145,8 +144,7 @@ def chart_in_ringgit(stock, fx, out):
     a2.plot(both.index, both.fx, color=st.BLUE)
     st.end_labels(a2, both.index[-1], [(both.fx.iloc[-1], f"{both.fx.iloc[-1]:.3f}")])
     a2.set_ylabel("RM per US$")
-    st.panel_title(a2, f"Ringgit per US dollar ({'ringgit up' if myr_move > 0 else 'ringgit down'} "
-                       f"{abs(myr_move):.1%})")
+    st.panel_title(a2, "Ringgit per US dollar")
     date_axis(a2, "%b %Y")
     st.finish(fig, os.path.join(out, "09_company_in_ringgit.png"),
               f"Source: Yahoo Finance ({cfg.TICKER}, {cfg.FX_TICKER}), weekly closes. Price return only. "

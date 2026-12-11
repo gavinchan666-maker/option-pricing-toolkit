@@ -35,8 +35,9 @@ plt.rcParams.update({
 })
 
 
-DEMO = False          # set by set_demo(); adds "simulated data" under every chart title
-DEMO_NOTE = "simulated data"
+DEMO = False          # set by set_demo(); tags every chart "Simulated data"
+DEMO_NOTE = "Simulated data"
+SHOW_SUBTITLES = False  # set from config by the analysis modules
 
 
 def set_demo(on):
@@ -46,12 +47,12 @@ def set_demo(on):
 
 def titles(fig, title, subtitle="", panel_titles=False):
     """Title (and an optional one-line subtitle). Sets the top of the plot area to fit."""
-    if DEMO:
-        subtitle = f"{subtitle}  ·  {DEMO_NOTE}" if subtitle else DEMO_NOTE.capitalize()
     h = fig.get_figheight()
     fig.text(0.05, 1 - 0.3 / h, title, ha="left", va="top", fontsize=16, weight="bold", color=INK)
+    if DEMO:
+        fig.text(0.97, 1 - 0.35 / h, DEMO_NOTE, ha="right", va="top", fontsize=9, color=INK_2)
     used = 0.75
-    if subtitle:
+    if subtitle and SHOW_SUBTITLES:
         fig.text(0.05, 1 - 0.72 / h, subtitle, ha="left", va="top", fontsize=11, color=INK_2)
         used += 0.35
     fig._auto_top = 1 - (used + (0.35 if panel_titles else 0.1)) / h

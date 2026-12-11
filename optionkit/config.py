@@ -59,3 +59,4 @@ DATA_DIR = "data"        # snapshots are saved here, one folder per run
 OUTPUT_DIR = "output"    # charts and summary go here
 DEMO_OUTPUT_DIR = "examples"  # charts made from synthetic demo data go here
 DISPLAY_TZ = "Asia/Kuala_Lumpur"
+SHOW_SUBTITLES = False   # True adds a grey line of detail under each chart title
