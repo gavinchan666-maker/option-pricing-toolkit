@@ -488,7 +488,7 @@ def main(snapshot=None):
     t20 = tails.set_index("event").loc["Falls more than 20%"]
     lines = [
         f"# {cfg.COMPANY} ({cfg.TICKER}) options: volatility surface and Monte Carlo summary",
-        *(["", f"**{st.DEMO_FOOTER}**"] if st.DEMO else []),
+        *(["", "Simulated data from optionkit/demo.py, not real market prices."] if st.DEMO else []),
         f"Snapshot: {local:%d %b %Y %H:%M} Malaysia time. Prices: {price_note}.",
         "",
         "## Inputs",

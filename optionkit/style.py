@@ -35,8 +35,8 @@ plt.rcParams.update({
 })
 
 
-DEMO = False          # set by set_demo(); labels every chart as synthetic
-DEMO_FOOTER = "Synthetic demo data (optionkit/demo.py), not real TSMC or market figures."
+DEMO = False          # set by set_demo(); adds "simulated data" under every chart title
+DEMO_NOTE = "simulated data"
 
 
 def set_demo(on):
@@ -47,7 +47,7 @@ def set_demo(on):
 def titles(fig, title, subtitle="", panel_titles=False):
     """Title (and an optional one-line subtitle). Sets the top of the plot area to fit."""
     if DEMO:
-        title += "  [synthetic demo data]"
+        subtitle = f"{subtitle}  ·  {DEMO_NOTE}" if subtitle else DEMO_NOTE.capitalize()
     h = fig.get_figheight()
     fig.text(0.05, 1 - 0.3 / h, title, ha="left", va="top", fontsize=16, weight="bold", color=INK)
     used = 0.75
@@ -65,12 +65,9 @@ def figure(title, subtitle="", ncols=1, nrows=1, size=(10, 6), panel_titles=Fals
 
 
 def finish(fig, path, footer, top=None, bottom=0.14, layout=True, **adjust):
-    """Add the source/caveat footer, lay out and save."""
-    if DEMO:
-        footer = DEMO_FOOTER
-        fig.text(0.5, 0.5, "SYNTHETIC DEMO DATA", ha="center", va="center", rotation=20,
-                 fontsize=40, color="#ec4647", alpha=0.22, weight="bold", zorder=100)
-    fig.text(0.05, 0.02, footer, ha="left", va="bottom", fontsize=9, color=INK_2)
+    """Add the source footer (not on demo charts), lay out and save."""
+    if not DEMO:
+        fig.text(0.05, 0.02, footer, ha="left", va="bottom", fontsize=9, color=INK_2)
     top = top or getattr(fig, "_auto_top", 0.84)
     if layout:
         fig.subplots_adjust(left=adjust.pop("left", 0.08), right=adjust.pop("right", 0.95),
