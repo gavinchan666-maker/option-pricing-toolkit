@@ -1,0 +1,28 @@
+name: update charts
+
+# Downloads live data, redraws every chart and commits output/ back to the repo.
+# Start it from the Actions tab ("Run workflow") while the US market is open:
+# 22:30-05:00 Malaysia time (Nov-Mar) or 21:30-04:00 (Mar-Nov).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  charts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python run_all.py
+      - name: Commit the new charts
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add output
+          git commit -m "Update charts from live data" || echo "Nothing new to commit"
+          git push
