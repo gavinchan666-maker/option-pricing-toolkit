@@ -21,8 +21,8 @@ jobs:
       - run: python run_all.py
       - name: Commit the new charts
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "${{ github.actor }}"
+          git config user.email "${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com"
           git add output
           git commit -m "Update charts from live data" || echo "Nothing new to commit"
           git push
