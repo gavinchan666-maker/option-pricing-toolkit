@@ -20,11 +20,9 @@ import pandas as pd
 
 from optionkit import config as cfg
 from optionkit import style as st
-from optionkit.analysis import DISCLAIMER, latest_snapshot, output_dir
+from optionkit.analysis import latest_snapshot, output_dir
 
-DOSM_SOURCE = ("Source: Department of Statistics Malaysia (OpenDOSM, CC BY 4.0), SITC section 7 "
-               "(machinery & transport equipment, which includes electrical & electronic products). "
-               "Latest two months provisional.")
+DOSM_SOURCE = "Source: DOSM (OpenDOSM), SITC 7: machinery & transport equipment, incl. electronics."
 
 
 def load_csv(snapshot, name, **kw):
@@ -62,9 +60,8 @@ def chart_exports(wide, out):
     share_now, share_then = w[sec].iloc[-1] / w["overall"].iloc[-1], w[sec].iloc[0] / w["overall"].iloc[0]
     fig, (a1, a2) = st.figure(
         "Malaysia's machinery & electronics exports",
-        f"SITC 7 made up {share_now:.0%} of all exports in {w.index[-1]:%b %Y} (vs {share_then:.0%} in "
-        f"{w.index[0]:%b %Y}). Latest year-on-year growth (3-month average): {y.iloc[-1]:+.1f}%.",
-        nrows=2, sharex=True, size=(11, 7.5), gridspec_kw={"height_ratios": [1.6, 1]})
+        f"{share_now:.0%} of all exports in {w.index[-1]:%b %Y}, up from {share_then:.0%} in {w.index[0]:%b %Y}",
+        panel_titles=True, nrows=2, sharex=True, size=(11, 7.5), gridspec_kw={"height_ratios": [1.6, 1]})
     a1.plot(w.index, w["overall"], color=st.BLUE)
     a1.plot(w.index, w[sec], color=st.ORANGE)
     a1.set_ylim(0, None)
@@ -74,11 +71,11 @@ def chart_exports(wide, out):
     st.panel_title(a1, "Monthly exports")
     a2.bar(y.index, y.values, width=22, color=st.BLUE)
     a2.axhline(0, color=st.AXIS, lw=1)
-    a2.set_ylabel("% vs a year earlier")
-    st.panel_title(a2, "SITC 7 growth, year on year (3-month average)")
+    a2.set_ylabel("%")
+    st.panel_title(a2, "Growth vs a year earlier (%)")
     date_axis(a2)
     st.finish(fig, os.path.join(out, "07_malaysia_electronics_exports.png"), DOSM_SOURCE,
-              top=0.82, bottom=0.10, hspace=0.3, right=0.86)
+              bottom=0.09, hspace=0.3, right=0.86)
 
 
 # ---------------------------------------------------------------- chart 08
@@ -94,10 +91,9 @@ def chart_company_vs_exports(stock, wide, out):
     g = (pd.concat([px.rename("px"), exp3.rename("exp")], axis=1).pct_change(12) * 100).reindex(both.index).dropna()
     r = float(np.corrcoef(g.px, g.exp)[0, 1])
     fig, (a1, a2) = st.figure(
-        f"{cfg.COMPANY} share price vs Malaysia's machinery & electronics exports",
-        f"Top: both rebased to 100 in {idx.index[0]:%b %Y}. Bottom: 12-month change. Correlation of the 12-month "
-        f"changes: {r:+.2f} over {len(g)} months (overlapping windows, so fewer independent observations).",
-        nrows=2, sharex=True, size=(11, 7.5), gridspec_kw={"height_ratios": [1.3, 1]})
+        f"{cfg.COMPANY} vs Malaysia's electronics exports",
+        f"Correlation of 12-month changes: {r:+.2f}",
+        panel_titles=True, nrows=2, sharex=True, size=(11, 7.5), gridspec_kw={"height_ratios": [1.3, 1]})
     a1.axhline(100, color=st.AXIS, lw=1)
     a1.plot(idx.index, idx.px, color=st.BLUE)
     a1.plot(idx.index, idx.exp, color=st.ORANGE)
@@ -107,20 +103,20 @@ def chart_company_vs_exports(stock, wide, out):
     a1.yaxis.set_major_locator(LogLocator(base=10, subs=(1.0, 2.0, 5.0)))
     a1.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:g}"))
     a1.yaxis.set_minor_formatter(plt.NullFormatter())
-    a1.set_ylabel("Index (start = 100, log scale)")
-    st.panel_title(a1, "Level, rebased (log scale: equal distances = equal % moves)")
+    a1.set_ylabel("Index")
+    st.panel_title(a1, f"Rebased to 100 in {idx.index[0]:%b %Y} (log scale)")
     a2.axhline(0, color=st.AXIS, lw=1)
     a2.plot(g.index, g.px, color=st.BLUE)
     a2.plot(g.index, g.exp, color=st.ORANGE)
     st.end_labels(a2, g.index[-1], [(g.px.iloc[-1], f"{cfg.COMPANY} {g.px.iloc[-1]:+.0f}%"),
                                     (g.exp.iloc[-1], f"SITC 7 {g.exp.iloc[-1]:+.0f}%")], min_gap=0.12)
-    a2.set_ylabel("12-month change (%)")
-    st.panel_title(a2, "Growth over the previous 12 months")
+    a2.set_ylabel("%")
+    st.panel_title(a2, "12-month change (%)")
     date_axis(a2)
     st.finish(fig, os.path.join(out, "08_company_vs_malaysia_exports.png"),
-              f"Sources: Yahoo Finance ({cfg.TICKER} month-end closes), DOSM/OpenDOSM (3-month average exports). "
-              f"Co-movement does not show that one causes the other. {DISCLAIMER}",
-              top=0.82, bottom=0.10, hspace=0.3, right=0.82)
+              f"Source: Yahoo Finance ({cfg.TICKER}), DOSM (OpenDOSM, SITC 7, 3-month average). "
+              "Moving together does not mean one causes the other.",
+              bottom=0.09, hspace=0.3, right=0.82)
 
 
 # ---------------------------------------------------------------- chart 09
@@ -136,26 +132,25 @@ def chart_in_ringgit(stock, fx, out):
     myr_move = both.fx.iloc[0] / both.fx.iloc[-1] - 1          # ringgit's change vs the US$
     start = idx.index[0]
     fig, (a1, a2) = st.figure(
-        f"{cfg.COMPANY} share price in US dollars and in ringgit",
-        f"Price return since {start.day} {start:%b %Y}: {ret_usd:+.1f}% in US$, {ret_myr:+.1f}% in ringgit, because the "
-        f"ringgit {'strengthened' if myr_move > 0 else 'weakened'} {abs(myr_move):.1%} against the US dollar "
-        "over the same period (weekly closes).",
-        nrows=2, sharex=True, size=(11, 7.5), gridspec_kw={"height_ratios": [1.6, 1]})
+        f"{cfg.COMPANY} return for a Malaysian investor",
+        f"Since {start.day} {start:%b %Y}: {ret_usd:+.1f}% in US$, {ret_myr:+.1f}% in ringgit",
+        panel_titles=True, nrows=2, sharex=True, size=(11, 7.5), gridspec_kw={"height_ratios": [1.6, 1]})
     a1.axhline(100, color=st.AXIS, lw=1)
     a1.plot(idx.index, idx.usd, color=st.BLUE)
     a1.plot(idx.index, idx.myr, color=st.ORANGE)
     st.end_labels(a1, idx.index[-1], [(idx.usd.iloc[-1], f"In US$ {idx.usd.iloc[-1]:.0f}"),
                                       (idx.myr.iloc[-1], f"In RM {idx.myr.iloc[-1]:.0f}")])
     a1.set_ylabel("Index (start = 100)")
-    st.panel_title(a1, f"{cfg.COMPANY} share price, rebased to 100")
+    st.panel_title(a1, "Share price, rebased to 100")
     a2.plot(both.index, both.fx, color=st.BLUE)
     st.end_labels(a2, both.index[-1], [(both.fx.iloc[-1], f"{both.fx.iloc[-1]:.3f}")])
     a2.set_ylabel("RM per US$")
-    st.panel_title(a2, "Ringgit per US dollar (higher = weaker ringgit)")
+    st.panel_title(a2, f"Ringgit per US dollar ({'ringgit up' if myr_move > 0 else 'ringgit down'} "
+                       f"{abs(myr_move):.1%})")
     date_axis(a2, "%b %Y")
     st.finish(fig, os.path.join(out, "09_company_in_ringgit.png"),
-              f"Source: Yahoo Finance ({cfg.TICKER}, {cfg.FX_TICKER}). Price return only, before dividends and "
-              f"costs. {DISCLAIMER}", top=0.82, bottom=0.10, hspace=0.3, right=0.88)
+              f"Source: Yahoo Finance ({cfg.TICKER}, {cfg.FX_TICKER}), weekly closes. Price return only. "
+              "Not investment advice.", bottom=0.09, hspace=0.3, right=0.88)
 
 
 def main(snapshot=None):

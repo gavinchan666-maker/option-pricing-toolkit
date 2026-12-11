@@ -142,7 +142,7 @@ def chart_surface(surf, chain, out, footer, fits):
     Z[(kg[None, :] < lo_T[:, None]) | (kg[None, :] > hi_T[:, None])] = np.nan
     X, Y = np.meshgrid(np.exp(kg) * 100, Tg * 365)
 
-    fig = plt.figure(figsize=(11, 8.5))
+    fig = plt.figure(figsize=(11, 7.4))
     ax = fig.add_subplot(111, projection="3d")
     s3 = ax.plot_surface(X, Y, Z, cmap=st.BLUES, rcount=110, ccount=110, linewidth=0,
                          antialiased=True, alpha=0.9, vmin=np.nanmin(Z), vmax=np.nanmax(Z))
@@ -164,15 +164,10 @@ def chart_surface(surf, chain, out, footer, fits):
     cb.outline.set_visible(False)
     handles = [Line2D([], [], color=st.INK, marker="o", ls="", ms=4, label="Market quotes (mid)"),
                Line2D([], [], color=st.ORANGE, lw=1.6, label="SVI fit at each expiry")]
-    fig.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.05, 0.86), ncol=2)
-
-    n_q = sum(f["quotes"] for f in fits)
-    med_err = np.median([f["rmse_vol_pts"] for f in fits])
+    fig.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.05, 1 - 1.15 / 7.4), ncol=2)
     st.titles(fig, f"{cfg.COMPANY} implied volatility surface",
-              f"SVI smile fitted to each of {len(sl)} expiries ({nice(sl[0].expiry)} to {nice(sl[-1].expiry)}; "
-              f"{n_q} out-of-the-money quotes; median fit error {med_err:.2f} vol points). Total variance is "
-              "interpolated linearly in time between expiries, and the surface is drawn only where quotes exist.")
-    fig.subplots_adjust(left=0.0, right=0.97, top=0.95, bottom=0.06)
+              f"{len(sl)} expiries, {nice(sl[0].expiry)} to {nice(sl[-1].expiry)}")
+    fig.subplots_adjust(left=-0.03, right=0.98, top=0.93, bottom=-0.02)
     st.finish(fig, os.path.join(out, "01_volatility_surface_3d.png"), footer, layout=False)
 
 
@@ -181,9 +176,7 @@ def chart_smiles(surf, chain, fits, out, footer):
     sl = surf.slices
     ncols = 4 if len(sl) > 6 else 3
     nrows = math.ceil(len(sl) / ncols)
-    fig, axes = st.figure(f"{cfg.COMPANY} volatility smile by expiry: market quotes vs SVI fit",
-                          "Each panel is one expiry. Bars show the implied volatility at the bid and at the ask; "
-                          "the line is the fitted SVI smile used to build the surface.",
+    fig, axes = st.figure(f"{cfg.COMPANY} volatility smile by expiry", "",
                           ncols=ncols, nrows=nrows, size=(13, 2.9 * nrows + 1.8), sharey=True, squeeze=False)
     fit_by_exp = {f["expiry"]: f for f in fits}
     for ax, s in zip(axes.flat, sl):
@@ -235,53 +228,45 @@ def chart_distribution(sl, meta, sig_atm, ST, out, footer):
             p_mkt, p_mc = 1 - p_mkt, 1 - p_mc
         rows.append({"event": label, "level": lvl * S, "market_implied": p_mkt, "flat_vol_mc": p_mc})
 
-    fig, ax = st.figure(f"{cfg.COMPANY} share price on {nice(sl.expiry)}: what option prices imply",
-                        "Blue: risk-neutral distribution implied by the fitted smile (Breeden-Litzenberger, "
-                        f"e^rT x second derivative of call prices). Orange: {len(flat):,} Monte Carlo paths with "
-                        f"one volatility ({sig_atm:.1%}), the lognormal distribution that Black-Scholes assumes. These are "
-                        "risk-neutral probabilities (they include the price investors pay for protection), not forecasts.",
-                        size=(11, 6.5))
+    fig, ax = st.figure(f"What TSMC option prices imply for {nice(sl.expiry)}".replace("TSMC", cfg.COMPANY),
+                        "Risk-neutral probabilities priced in by the market, not a forecast", size=(11, 6.5))
     ax.hist(flat, bins=90, range=(lo, hi), density=True, histtype="step", color=st.ORANGE, lw=1.6,
-            label="Monte Carlo, flat volatility")
+            label=f"Monte Carlo, one volatility ({sig_atm:.0%})")
     sel = (K >= lo) & (K <= hi)
     ax.fill_between(K[sel], dens[sel], color=st.BAND_LIGHT, lw=0)
     ax.plot(K[sel], dens[sel], color=st.BLUE, lw=2.2, label="Implied by option prices")
+    ax.set_yticks([])
     st.ref_line(ax, S, f"today ${S:,.2f}", where=0.99)
     ax.set_xlim(lo, hi)
     ax.set_ylim(0, None)
     ax.set_xlabel("Share price at expiry (US$)")
-    ax.set_ylabel("Probability density")
+    ax.set_ylabel("Probability")
     ax.legend(loc="upper left")
-    table = "Probability by expiry      market   flat-vol MC\n" + "\n".join(
+    table = "Chance by expiry           market   1-vol MC\n" + "\n".join(
         f"{rw['event']:<24}{rw['market_implied']:>8.1%}{rw['flat_vol_mc']:>12.1%}" for rw in rows)
     ax.text(0.985, 0.96, table, transform=ax.transAxes, ha="right", va="top", fontsize=9,
             family="monospace", color=st.INK, linespacing=1.6,
             bbox=dict(boxstyle="round,pad=0.6", fc="white", ec=st.GRID, lw=0.8))
-    st.finish(fig, os.path.join(out, "03_implied_vs_lognormal.png"),
-              footer + f" Implied density integrates to {mass:.3f} over the plotted strikes; tails beyond "
-              "quoted strikes follow the SVI wings.", top=0.80, bottom=0.15)
+    st.finish(fig, os.path.join(out, "03_implied_vs_lognormal.png"), footer, bottom=0.12)
     return pd.DataFrame(rows), mass
 
 
 # ---------------------------------------------------------------- chart 04: market vs Monte Carlo
 def chart_market_vs_mc(focus, out, footer, sig_atm):
     exp, F = focus.expiry.iloc[0], focus.F.iloc[0]
-    fig, (a1, a2) = st.figure(f"{cfg.COMPANY} options expiring {nice(exp)}: market vs Monte Carlo",
-                              f"Each out-of-the-money option priced by Monte Carlo ({cfg.N_SIMS:,} paths) using a single "
-                              f"volatility, the at-the-money implied {sig_atm:.1%}. Where the gap is wider than the "
-                              "bid-ask spread plus the simulation error, the market prices the option differently from "
-                              "a one-volatility model.",
+    fig, (a1, a2) = st.figure(f"{cfg.COMPANY} option prices: market vs Monte Carlo",
+                              f"Options expiring {nice(exp)}, {cfg.N_SIMS:,} simulated paths", panel_titles=True,
                               nrows=2, sharex=True, size=(11, 7.5), gridspec_kw={"height_ratios": [1.5, 1]})
     has_q = focus.bid.notna() & focus.ask.notna()
     a1.vlines(focus.strike[has_q], focus.bid[has_q], focus.ask[has_q], color=st.BAND_DARK, lw=3, zorder=2)
     a1.scatter(focus.strike, focus.price, s=26, color=st.BLUE, edgecolor="white", lw=1, zorder=4,
                label="Market mid (bar = bid to ask)")
-    a1.plot(focus.strike, focus.mc_atm, color=st.ORANGE, zorder=3, label="Monte Carlo, flat volatility")
+    a1.plot(focus.strike, focus.mc_atm, color=st.ORANGE, zorder=3, label=f"Monte Carlo, one volatility ({sig_atm:.0%})")
     a1.set_yscale("log")
     a1.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"${v:g}"))
     a1.set_ylabel("Option price (US$, log scale)")
     a1.legend(loc="upper right")
-    st.panel_title(a1, "Prices: puts left of the forward price, calls right")
+    st.panel_title(a1, "Price (puts left, calls right)")
 
     err = focus.price - focus.mc_atm
     half = ((focus.ask - focus.bid) / 2).where(has_q)
@@ -294,13 +279,12 @@ def chart_market_vs_mc(focus, out, footer, sig_atm):
     a2.set_ylabel("Market − model (US$)")
     a2.set_xlabel("Strike (US$)")
     a2.legend(loc="upper right")
-    st.panel_title(a2, "Pricing gap")
+    st.panel_title(a2, "Market minus Monte Carlo")
     for ax in (a1, a2):
         ax.axvline(F, color=st.AXIS, lw=1, zorder=1)
     a1.annotate(f"forward ${F:,.2f}", (F, 0.02), xycoords=("data", "axes fraction"), xytext=(4, 0),
                 textcoords="offset points", fontsize=8, color=st.INK_2)
-    st.finish(fig, os.path.join(out, "04_market_vs_monte_carlo.png"), footer,
-              top=0.80, bottom=0.13, hspace=0.25)
+    st.finish(fig, os.path.join(out, "04_market_vs_monte_carlo.png"), footer, bottom=0.11, hspace=0.3)
 
 
 # ---------------------------------------------------------------- chart 05: Monte Carlo simulation
@@ -318,11 +302,8 @@ def chart_mc_simulation(meta, T, days, sig, expiry, row, out, footer):
                                       np.random.default_rng(cfg.SEED + i)) for i, n in enumerate(sizes)]).T
     bs = float(m.bs_price(S, row.strike, row["T"], r, q, row.iv, row.type))
 
-    fig, (a1, a2) = st.figure(f"Monte Carlo simulation: {cfg.N_PATHS_PLOT:,} {cfg.COMPANY} price paths "
-                              "and convergence of the option price",
-                              f"Risk-neutral geometric Brownian motion to {nice(expiry)} with the at-the-money implied "
-                              f"volatility ({sig:.1%}). Right: the ${row.strike:g} {row.type} priced with 100 to 2 "
-                              "million paths (antithetic variates) against the Black-Scholes value.",
+    fig, (a1, a2) = st.figure(f"Monte Carlo simulation of {cfg.COMPANY} to {nice(expiry)}",
+                              f"Volatility {sig:.1%} (at-the-money implied)", panel_titles=True,
                               ncols=2, size=(13, 6), gridspec_kw={"width_ratios": [1.25, 1]})
     for p in paths[:60]:
         a1.plot(dates, p, color=st.AXIS, lw=0.5, alpha=0.55, zorder=1)
@@ -338,7 +319,7 @@ def chart_mc_simulation(meta, T, days, sig, expiry, row, out, footer):
     a1.xaxis.set_major_locator(mdates.AutoDateLocator(minticks=3, maxticks=6))
     a1.xaxis.set_major_formatter(mdates.DateFormatter("%d %b"))
     a1.set_ylabel("Share price (US$)")
-    st.panel_title(a1, "Simulated paths: middle 50% and 90% bands")
+    st.panel_title(a1, f"{cfg.N_PATHS_PLOT:,} simulated price paths")
 
     a2.fill_between(sizes, est - 1.96 * se, est + 1.96 * se, color=st.BAND_DARK, lw=0,
                     label="95% confidence band")
@@ -352,9 +333,9 @@ def chart_mc_simulation(meta, T, days, sig, expiry, row, out, footer):
     a2.set_ylim(bs - pad, bs + pad)
     st.note(a2, f"2M paths: ${est[-1]:.3f} ± {1.96 * se[-1]:.3f}\nerror shrinks as 1/√N", x=0.03, y=0.05,
             va="bottom")
-    st.panel_title(a2, "Convergence (first points off-scale)")
+    st.panel_title(a2, f"${row.strike:g} {row.type}: price vs number of paths")
     st.finish(fig, os.path.join(out, "05_monte_carlo_simulation.png"), footer,
-              top=0.80, bottom=0.17, wspace=0.32, right=0.97, left=0.06)
+              bottom=0.15, wspace=0.32, right=0.97, left=0.06)
     return pd.DataFrame({"n_paths": sizes, "mc_price": est, "std_error": se, "black_scholes": bs})
 
 
@@ -374,10 +355,8 @@ def chart_vol_cone(hist, fits, out, footer):
     pctile = float((rv21 < near.atm_iv).mean())
     years = (hist.index[-1] - hist.index[0]).days / 365.25
 
-    fig, ax = st.figure(f"{cfg.COMPANY} volatility cone: option-implied vs {years:.0f} years of realised volatility",
-                        "Bands: range of realised volatility measured over each horizon since "
-                        f"{hist.index[0]:%b %Y} (5th-95th and 25th-75th percentiles). Orange: at-the-money implied "
-                        "volatility from today's option prices, by days to expiry.", size=(11, 6.5))
+    fig, ax = st.figure(f"{cfg.COMPANY} implied vs realised volatility",
+                        f"Realised range over {years:.0f} years", size=(11, 6.5))
     ax.fill_between(cone.days, cone.p5 * 100, cone.p95 * 100, color=st.BAND_LIGHT, lw=0,
                     label="Realised, 5th-95th percentile")
     ax.fill_between(cone.days, cone.p25 * 100, cone.p75 * 100, color=st.BAND_DARK, lw=0,
@@ -399,7 +378,7 @@ def chart_vol_cone(hist, fits, out, footer):
     ax.legend(loc="upper right", ncol=2)
     st.note(ax, f"{near.days:.0f}-day implied vol {near.atm_iv:.1%} sits at the\n{ordinal(pctile)} percentile of realised "
                 f"1-month vol", x=0.02, y=0.05, va="bottom")
-    st.finish(fig, os.path.join(out, "06_volatility_cone.png"), footer, top=0.82, bottom=0.14)
+    st.finish(fig, os.path.join(out, "06_volatility_cone.png"), footer, bottom=0.13)
     return cone.drop(columns="series"), pctile, near
 
 
@@ -418,9 +397,9 @@ def main(snapshot=None):
         sys.exit("No usable option prices in this snapshot (see warnings above).")
     chain.to_csv(os.path.join(tables, "option_chain_with_iv.csv"), index=False)
     local = meta["snapshot"].tz_convert(cfg.DISPLAY_TZ)
-    footer = (f"Data: Yahoo Finance option chain for {cfg.TICKER}, {local:%d %b %Y %H:%M} Malaysia time "
-              f"({price_note}). Risk-free rate {r:.2%} (3-month US T-bill), dividend yield {q:.2%}. "
-              f"{DISCLAIMER}")
+    stale = "" if price_note.startswith("bid") else " Last-trade prices (market closed)."
+    footer = (f"Source: Yahoo Finance, {cfg.TICKER} options, {local:%d %b %Y %H:%M} MYT.{stale} "
+              "Not investment advice.")
 
     # ---- volatility surface
     print("Fitting the volatility surface...")
